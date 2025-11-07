@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Study Capsules — Single File PWA</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+:root {
+  --accent: #001f3f; /* Navy blue */
+  --bg-dark: #001a35; /* Darker navy background */
+  --card-bg: rgba(255, 255, 255, 0.08); /* Transparent white overlay */
+  --text-light: #f0f4ff; /* Soft white text */
+}
+
+
+body {
+  background-color: var(--bg-dark);
+  color: var(--text-light);
+  padding-top: 56px;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+.navbar {
+  background-color: var(--accent) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  color: var(--text-light);
+}
+.navbar a,
+.navbar button {
+  color: var(--text-light) !important;
+}
+
+
+.sidebar {
+  background-color: var(--accent);
+  color: var(--text-light);
+  height: calc(100vh - 56px);
+  overflow: auto;
+  box-shadow: inset -1px 0 4px rgba(255, 255, 255, 0.05);
+  color: var(--text-light);
+}
+
+
+.capsule-item {
+  cursor: pointer;
+  padding: 8px 10px;
+  border-radius: 0.5rem;
+  transition: background 0.2s;
+  color: var(--text-light);
+}
+.capsule-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-light);
+}
+
+
+.card,
+.card-preview,
+.flashcard {
+  background-color: var(--card-bg);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 1rem;
+  color: var(--text-light);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  transition: all 0.2s ease-in-out;
+}
+
+.card:hover,
+.flashcard:hover {
+  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.6),
+              0 0 10px rgba(0, 123, 255, 0.3);
+  transform: translateY(-2px);
+  color: var(--text-light);
+}
+
+.flashcard {
+  min-height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: var(--text-light);
+}
+
+
+.tag {
+  font-size: 0.75rem;
+  margin-right: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  padding: 2px 6px;
+  border-radius: 0.5rem;
+  color: var(--text-light);
+}
+
+
+.hidden {
+  display: none;
+  color: var(--text-light);
+}
+
+
+.btn-primary,
+.btn-outline-primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-light);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--text-light);
+  color: var(--accent);
+}
+
+
+.sidebar::-webkit-scrollbar {
+  width: 8px;
+  color: var(--text-light);
+}
+.sidebar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+}
+
+.sidebar,
+.sidebar .card,
+.sidebar .form-control,
+.sidebar .list-group-item {
+  background-color: var(--accent) !important;
+  color: var(--text-light) !important;
+  border: none;
+}
+
+
+.sidebar .form-control, .option {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: var(--text-light) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.sidebar .form-control::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+
+.sidebar .form-control:focus {
+  background-color: rgba(255, 255, 255, 0.15);
+  outline: none;
+  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+  border-color: var(--text-light);
+}
+
+  </style>
+</head>
+<body>
+  
+  <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">Study Capsules</a>
+      <div class="d-flex gap-2">
+        <button id="btnExportAll" class="btn btn-outline-light btn-sm">Export</button>
+        <label class="btn btn-outline-light btn-sm mb-0">
+          Import <input id="fileImport" type="file" accept="application/json" hidden>
+        </label>
+        <button id="btnRegisterSW" class="btn btn-dark btn-sm">Enable Offline</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid">
+    <div class="row">
+   
+      <aside class="col-md-3 bg-light sidebar p-3">
+        <div class="d-flex mb-2">
+          <input id="search" class="form-control form-control-sm" placeholder="Search capsules...">
+          <button id="btnNew" class="btn btn-primary btn-sm ms-2">New</button>
+        </div>
+        <div id="capsulesList" class="list-group"></div>
+      </aside>
+
+      <main class="col-md-9 p-3">
+        <div id="emptyState" class="text-center text-muted mt-5">
+          <p class="lead">Create a capsule (notes, flashcards, or quiz) to start studying.</p>
+        </div>
+
+        <div id="editor" class="hidden">
+          <div class="d-flex justify-content-between align-items-center">
+            <h4 id="editorTitle"></h4>
+            <div>
+              <button id="btnStudy" class="btn btn-success btn-sm">Learn</button>
+              <button id="btnDelete" class="btn btn-danger btn-sm">Delete</button>
+              <button id="btnSave" class="btn btn-primary btn-sm">Save</button>
+            </div>
+          </div>
+
+          <div class="row mt-3">
+            <div class="col-lg-6">
+              <div class="mb-2">
+                <input id="capsuleTitle" class="form-control" placeholder="Capsule title">
+              </div>
+              <div class="mb-2">
+                <select id="capsuleType" class="form-select">
+                  <option value="flashcards">Flashcards</option>
+                  <option value="notes">Notes</option>
+                  <option value="quiz">Quiz</option>
+                </select>
+              </div>
+
+              <div id="itemsContainer"></div>
+
+              <div class="mt-2">
+                <button id="btnAddItem" class="btn btn-outline-primary btn-sm">Add item</button>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <h6>Preview</h6>
+              <div id="previewArea"></div>
+            </div>
+          </div>
+        </div>
+
+     
+        <div id="studyArea" class="hidden mt-3">
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center">
+                <h5 id="studyTitle"></h5>
+                <div>
+                  <button id="btnExitStudy" class="btn btn-outline-secondary btn-sm">Exit</button>
+                </div>
+              </div>
+
+              <div class="mt-3">
+                <div id="studyCard" class="flashcard border rounded p-3 text-center"></div>
+                <div id="studyControls" class="mt-3 d-flex justify-content-center gap-2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <template id="capsuleItemTpl">
+    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-start capsule-item">
+      <div>
+        <div class="fw-bold title"></div>
+        <div class="text-muted small meta"></div>
+      </div>
+      <div class="badge rounded-pill bg-secondary type">T</div>
+    </a>
+  </template>
+
+  <template id="itemTpl">
+    <div class="mb-2 card p-2 item-card">
+      <div class="d-flex justify-content-between">
+        <strong class="item-title">Item</strong>
+        <div>
+          <button class="btn btn-sm btn-outline-danger btnRemoveItem">Remove</button>
+        </div>
+      </div>
+      <div class="mt-2">
+        <input class="form-control form-control-sm field-a" placeholder="Question / Heading">
+      </div>
+      <div class="mt-2">
+        <textarea class="form-control form-control-sm field-b" rows="3" placeholder="Answer / Content"></textarea>
+      </div>
+      <div class="mt-2">
+        <input class="form-control form-control-sm field-tags" placeholder="comma-separated tags">
+      </div>
+    </div>
+  </template>
+
+  <script type="module">
+ 
+  const uid = () => 'c-' + Math.random().toString(36).slice(2,9);
+
+  
+  const STORAGE_KEY = 'study_capsules_v1';
+  function loadAll(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {capsules:[]};
+    }catch(e){console.error(e); return {capsules:[]}}
+  }
+  function saveAll(state){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  
+  let state = loadAll();
+  let activeId = null; 
+  let studyIndex = 0;
+
+  
+  const capsulesList = document.getElementById('capsulesList');
+  const btnNew = document.getElementById('btnNew');
+  const search = document.getElementById('search');
+  const emptyState = document.getElementById('emptyState');
+  const editor = document.getElementById('editor');
+  const editorTitle = document.getElementById('editorTitle');
+  const capsuleTitle = document.getElementById('capsuleTitle');
+  const capsuleType = document.getElementById('capsuleType');
+  const itemsContainer = document.getElementById('itemsContainer');
+  const btnAddItem = document.getElementById('btnAddItem');
+  const btnSave = document.getElementById('btnSave');
+  const btnDelete = document.getElementById('btnDelete');
+  const previewArea = document.getElementById('previewArea');
+  const btnStudy = document.getElementById('btnStudy');
+  const studyArea = document.getElementById('studyArea');
+  const studyTitle = document.getElementById('studyTitle');
+  const studyCard = document.getElementById('studyCard');
+  const studyControls = document.getElementById('studyControls');
+  const btnExitStudy = document.getElementById('btnExitStudy');
+  const fileImport = document.getElementById('fileImport');
+  const btnExportAll = document.getElementById('btnExportAll');
+  const btnRegisterSW = document.getElementById('btnRegisterSW');
+
+
+  const capsuleItemTpl = document.getElementById('capsuleItemTpl');
+  const itemTpl = document.getElementById('itemTpl');
+
+  
+  function renderList(filter=''){
+    capsulesList.innerHTML='';
+    const caps = state.capsules.filter(c=> c.title.toLowerCase().includes(filter.toLowerCase()));
+    if(caps.length===0){
+      const el = document.createElement('div');
+      el.className='text-muted small p-2';
+      el.textContent='No capsules found.';
+      capsulesList.appendChild(el);
+      return;
+    }
+    caps.forEach(c=>{
+      const node = capsuleItemTpl.content.cloneNode(true);
+      const a = node.querySelector('a');
+      a.onclick = ()=> openCapsule(c.id);
+      node.querySelector('.title').textContent = c.title;
+      node.querySelector('.meta').textContent = `${c.items.length} items · ${new Date(c.created).toLocaleDateString()}`;
+      node.querySelector('.type').textContent = c.type[0].toUpperCase();
+      capsulesList.appendChild(node);
+    });
+  }
+
+  function openCapsule(id){
+    activeId = id;
+    const c = state.capsules.find(x=>x.id===id);
+    if(!c) return;
+    emptyState.classList.add('hidden');
+    editor.classList.remove('hidden');
+    editorTitle.textContent = c.title;
+    capsuleTitle.value = c.title;
+    capsuleType.value = c.type;
+    itemsContainer.innerHTML = '';
+    c.items.forEach(it=> addItemToEditor(it));
+    renderPreview(c);
+  }
+
+  function renderPreview(c){
+    previewArea.innerHTML='';
+    if(c.type==='notes'){
+      const el = document.createElement('div');
+      el.className='card p-3';
+      el.innerHTML = c.items.map(it=>`<h6>${escapeHtml(it.a||'')}</h6><p>${escapeHtml(it.b||'')}</p>`).join('<hr>');
+      previewArea.appendChild(el);
+    }else{
+      const el = document.createElement('div');
+      el.className='row';
+      c.items.slice(0,6).forEach(it=>{
+        const col = document.createElement('div');
+        col.className='col-12 mb-2';
+        col.innerHTML = `<div class="border rounded p-2 card-preview"><strong>${escapeHtml(it.a)}</strong><div class="text-muted small">${escapeHtml(truncate(it.b,120))}</div></div>`;
+        el.appendChild(col);
+      });
+      previewArea.appendChild(el);
+    }
+  }
+
+  function addItemToEditor(item={a:'',b:'',tags:''}){
+    const node = itemTpl.content.cloneNode(true);
+    const card = node.querySelector('.item-card');
+    const fieldA = node.querySelector('.field-a');
+    const fieldB = node.querySelector('.field-b');
+    const fieldTags = node.querySelector('.field-tags');
+    const btnRemove = node.querySelector('.btnRemoveItem');
+    fieldA.value = item.a||'';
+    fieldB.value = item.b||'';
+    fieldTags.value = item.tags||'';
+    btnRemove.onclick = ()=>{ card.remove(); };
+    itemsContainer.appendChild(node);
+  }
+
+  function gatherEditor(){
+    const title = capsuleTitle.value.trim() || 'Untitled';
+    const type = capsuleType.value;
+    const items = Array.from(itemsContainer.querySelectorAll('.item-card')).map(card=>{
+      const a = card.querySelector('.field-a').value.trim();
+      const b = card.querySelector('.field-b').value.trim();
+      const tags = card.querySelector('.field-tags').value.trim();
+      return {a,b,tags:tags};
+    }).filter(it=> it.a || it.b);
+    return {title,type,items};
+  }
+
+  function saveActive(){
+    const data = gatherEditor();
+    if(!activeId){
+     
+      const newC = {id: uid(), title:data.title, type:data.type, items:data.items, created: Date.now()};
+      state.capsules.unshift(newC);
+      activeId = newC.id;
+    }else{
+      const idx = state.capsules.findIndex(x=>x.id===activeId);
+      if(idx>=0){
+        state.capsules[idx].title = data.title;
+        state.capsules[idx].type = data.type;
+        state.capsules[idx].items = data.items;
+      }
+    }
+    saveAll(state);
+    renderList(search.value);
+    renderPreview(state.capsules.find(x=>x.id===activeId));
+    editorTitle.textContent = data.title;
+    toast('Saved');
+  }
+
+  function deleteActive(){
+    if(!activeId) return;
+    if(!confirm('Delete this capsule?')) return;
+    state.capsules = state.capsules.filter(x=>x.id!==activeId);
+    saveAll(state);
+    activeId = null;
+    editor.classList.add('hidden');
+    emptyState.classList.remove('hidden');
+    renderList(search.value);
+    toast('Deleted');
+  }
+
+ 
+  function startStudy(){
+    const c = state.capsules.find(x=>x.id===activeId);
+    if(!c || c.items.length===0) { alert('No items to study'); return; }
+    studyIndex = 0;
+    editor.classList.add('hidden');
+    studyArea.classList.remove('hidden');
+    studyTitle.textContent = c.title + ' — Learn';
+    renderStudyCard(c);
+  }
+
+  function renderStudyCard(c){
+    const item = c.items[studyIndex];
+    studyCard.innerHTML = '';
+    if(c.type==='notes'){
+      studyCard.innerHTML = `<div><h5>${escapeHtml(item.a)}</h5><p>${escapeHtml(item.b)}</p></div>`;
+      studyControls.innerHTML = `<button class="btn btn-outline-secondary" id="next">Next</button>`;
+      studyControls.querySelector('#next').onclick = ()=>{ studyIndex = (studyIndex+1)%c.items.length; renderStudyCard(c); };
+    }else if(c.type==='flashcards'){
+      studyCard.innerHTML = `<div id="face"><strong>${escapeHtml(item.a)}</strong></div><div id="back" class="hidden mt-2 text-muted">${escapeHtml(item.b)}</div>`;
+      studyControls.innerHTML = `
+        <button class="btn btn-outline-primary" id="flip">Flip</button>
+        <button class="btn btn-outline-secondary" id="prev">Prev</button>
+        <button class="btn btn-outline-secondary" id="next">Next</button>
+      `;
+      studyControls.querySelector('#flip').onclick = ()=>{
+        const back = studyCard.querySelector('#back'); back.classList.toggle('hidden');
+      };
+      studyControls.querySelector('#prev').onclick = ()=>{ studyIndex = (studyIndex-1 + c.items.length)%c.items.length; renderStudyCard(c); };
+      studyControls.querySelector('#next').onclick = ()=>{ studyIndex = (studyIndex+1)%c.items.length; renderStudyCard(c); };
+    }else if(c.type==='quiz'){
+     
+      const q = item.a; const ans = item.b;
+      const choices = [ans];
+     
+      const pool = c.items.map(it=>it.b).filter(x=>x && x!==ans);
+      shuffle(pool);
+      for(let i=0;i<3 && i<pool.length;i++) choices.push(pool[i]);
+      shuffle(choices);
+      studyCard.innerHTML = `<div><h5>${escapeHtml(q)}</h5><div id="choices" class="mt-3"></div></div>`;
+      const chNode = studyCard.querySelector('#choices');
+      choices.forEach(ch=>{
+        const btn = document.createElement('button');
+        btn.className='btn btn-outline-secondary d-block w-100 mb-2';
+        btn.textContent = ch;
+        btn.onclick = ()=>{
+          if(ch===ans){ btn.className='btn btn-success d-block w-100 mb-2'; } else { btn.className='btn btn-danger d-block w-100 mb-2'; }
+        };
+        chNode.appendChild(btn);
+      });
+      studyControls.innerHTML = `<button class="btn btn-outline-secondary" id="nextQ">Next</button>`;
+      studyControls.querySelector('#nextQ').onclick = ()=>{ studyIndex = (studyIndex+1)%c.items.length; renderStudyCard(c); };
+    }
+  }
+
+  function exitStudy(){ studyArea.classList.add('hidden'); editor.classList.remove('hidden'); }
+
+ 
+  function exportCapsules(){
+    const data = JSON.stringify(state, null, 2);
+    const blob = new Blob([data], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `study-capsules-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importFile(file){
+    const reader = new FileReader();
+    reader.onload = e=>{
+      try{
+        const parsed = JSON.parse(e.target.result);
+        if(parsed.capsules && Array.isArray(parsed.capsules)){
+         
+          parsed.capsules.forEach(c=>{
+            c.id = uid();
+            state.capsules.unshift(c);
+          });
+          saveAll(state);
+          renderList(search.value);
+          toast('Imported');
+        }else alert('Invalid file');
+      }catch(err){ alert('Could not read file'); }
+    };
+    reader.readAsText(file);
+  }
+
+
+  function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+  function truncate(s,n){ if(!s) return ''; return s.length>n? s.slice(0,n)+'...': s; }
+  function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } }
+  function toast(msg){ const el = document.createElement('div'); el.className='toast align-items-center text-bg-primary border-0 position-fixed top-0 end-0 m-3'; el.role='status'; el.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close"></button></div>`; document.body.appendChild(el); const bs = new bootstrap.Toast(el, {delay:2000}); el.querySelector('.btn-close').onclick = ()=> bs.hide(); bs.show(); el.addEventListener('hidden.bs.toast', ()=> el.remove()); }
+
+  
+  btnNew.onclick = ()=>{
+    activeId = null;
+    emptyState.classList.add('hidden');
+    editor.classList.remove('hidden');
+    editorTitle.textContent = 'New capsule';
+    capsuleTitle.value = '';
+    capsuleType.value = 'flashcards';
+    itemsContainer.innerHTML = '';
+    addItemToEditor();
+    renderPreview({type:'flashcards',items:[]});
+  };
+  btnAddItem.onclick = ()=> addItemToEditor();
+  btnSave.onclick = saveActive;
+  btnDelete.onclick = deleteActive;
+  btnStudy.onclick = startStudy;
+  btnExitStudy.onclick = exitStudy;
+  search.oninput = ()=> renderList(search.value);
+  capsuleType.onchange = ()=>{
+    const c = state.capsules.find(x=>x.id===activeId) || {type:capsuleType.value,items:[]};
+    renderPreview({type:capsuleType.value, items: Array.from(itemsContainer.querySelectorAll('.item-card')).map(card=>({a:card.querySelector('.field-a').value,b:card.querySelector('.field-b').value}))});
+  };
+  itemsContainer.oninput = ()=>{
+    const c = {type:capsuleType.value, items: Array.from(itemsContainer.querySelectorAll('.item-card')).map(card=>({a:card.querySelector('.field-a').value,b:card.querySelector('.field-b').value}))};
+    renderPreview(c);
+  };
+
+  fileImport.onchange = ()=>{ const f = fileImport.files[0]; if(f) importFile(f); fileImport.value=''; };
+  btnExportAll.onclick = exportCapsules;
+
+  
+  renderList();
+
+
+  btnRegisterSW.onclick = async ()=>{
+    if('serviceWorker' in navigator){
+      const swCode = `
+        const CACHE = 'study-capsules-shell-v1';
+        const FILES = ['/', location.pathname];
+        self.addEventListener('install', e=>{ self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))); });
+        self.addEventListener('fetch', e=>{ e.respondWith(caches.match(e.request).then(r=> r || fetch(e.request).catch(()=>caches.match('/')))); });
+      `;
+      const blob = new Blob([swCode], {type:'application/javascript'});
+      const url = URL.createObjectURL(blob);
+      try{
+        const reg = await navigator.serviceWorker.register(url);
+        toast('Offline enabled');
+      }catch(err){ alert('SW register failed: ' + err.message); }
+    }else alert('ServiceWorker not supported');
+  };
+
+ 
+  window.addEventListener('keydown', e=>{
+    if(e.ctrlKey && e.key.toLowerCase()==='s'){ e.preventDefault(); saveActive(); }
+    if(e.key==='Escape' && !studyArea.classList.contains('hidden')) exitStudy();
+  });
+
+
+  if(state.capsules.length===0){
+    state.capsules.push({id:uid(), title:'Biology: Cell Structure', type:'flashcards', created:Date.now(), items:[{a:'Nucleus',b:'Controls cell activities; contains DNA'},{a:'Mitochondria',b:'Powerhouse — produces ATP'},{a:'Ribosome',b:'Site of protein synthesis'}]});
+    state.capsules.push({id:uid(), title:'JS Quiz Basics', type:'quiz', created:Date.now(), items:[{a:'What does DOM stand for?',b:'Document Object Model'},{a:'Which keyword declares a constant?',b:'const'},{a:'Which method converts JSON to object?',b:'JSON.parse'}]});
+    saveAll(state);
+    renderList();
+  }
+
+  
+  if(state.capsules.length>0){ openCapsule(state.capsules[0].id); }
+
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
